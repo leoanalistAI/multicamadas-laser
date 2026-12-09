@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Download, ImageUp, Layers, Loader2, X } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Crop, Download, ImageUp, Layers, Loader2, X } from 'lucide-react'
 import { useRef } from 'react'
 import { useApp } from '../store'
 
@@ -24,6 +24,8 @@ export function BarraTopo() {
   const job = useApp((s) => s.job)
   const exportar = useApp((s) => s.exportar)
   const carregar = useApp((s) => s.carregarImagem)
+  const abrirRecorte = useApp((s) => s.abrirRecorte)
+  const temCrop = useApp((s) => s.crop !== null)
   const entrada = useRef<HTMLInputElement>(null)
   const rodando = job?.estado === 'rodando'
 
@@ -43,6 +45,11 @@ export function BarraTopo() {
       <SeloIA />
       {imagem && (
         <>
+          <button type="button" onClick={abrirRecorte}
+            className="flex items-center gap-1.5 rounded-md border border-linha px-2.5 py-1.5 text-suave hover:bg-elevado hover:text-texto">
+            <Crop size={14} /> Recortar
+            {temCrop && <span className="h-1.5 w-1.5 rounded-full bg-destaque" title="Recorte aplicado" />}
+          </button>
           <button type="button" onClick={() => entrada.current?.click()}
             className="flex items-center gap-1.5 rounded-md border border-linha px-2.5 py-1.5 text-suave hover:bg-elevado hover:text-texto">
             <ImageUp size={14} /> Trocar imagem

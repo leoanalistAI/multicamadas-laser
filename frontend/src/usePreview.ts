@@ -6,14 +6,16 @@ import { useApp } from './store'
 export function usePreview() {
   const imagemId = useApp((s) => s.imagem?.id)
   const params = useApp((s) => s.params)
+  const crop = useApp((s) => s.crop)
+  const recortando = useApp((s) => s.recortando)
 
   useEffect(() => {
-    if (!imagemId) return
+    if (!imagemId || recortando) return
     const ctrl = new AbortController()
     const t = setTimeout(async () => {
       useApp.setState({ calculando: true })
       try {
-        const preview = await api.preview({ imagem_id: imagemId, crop: null, params }, ctrl.signal)
+        const preview = await api.preview({ imagem_id: imagemId, crop, params }, ctrl.signal)
         useApp.setState({ preview, erro: null, calculando: false })
       } catch (e) {
         if ((e as Error).name === 'AbortError') return
@@ -24,5 +26,5 @@ export function usePreview() {
       clearTimeout(t)
       ctrl.abort()
     }
-  }, [imagemId, params])
+  }, [imagemId, params, crop, recortando])
 }

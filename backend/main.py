@@ -50,7 +50,8 @@ class Pedido(BaseModel):
 def _crop(c):
     if not c:
         return None
-    if len(c) != 4 or not all(0 <= v <= 1 for v in c) or c[2] <= 0.01 or c[3] <= 0.01:
+    if (len(c) != 4 or not all(0 <= v <= 1 for v in c) or c[2] <= 0.01 or c[3] <= 0.01
+            or c[0] + c[2] > 1.001 or c[1] + c[3] > 1.001):
         raise servico.ErroApp("Recorte inválido")
     return c
 
@@ -86,11 +87,14 @@ def enviar_imagem(arquivo: UploadFile = File(...)):
 def preview(p: Pedido):
     t = time.time()
     params = servico.validar(p.params)
-    r = servico.calcular(p.imagem_id, _crop(p.crop), params, servico.px_mm_preview(params.largura))
+    r = servico.calcular(p.imagem_id, _crop(p.crop), params, servico.px_mm_preview(params.largura, params.min_detalhe))
     resp = servico.resposta_preview(r)
     rgb_prep, recortou = servico.preparado(p.imagem_id, _crop(p.crop), params.detectar_fundo)
     resp["recorte_fundo"] = recortou
-    resp["px_fonte"] = [rgb_prep.shape[1], rgb_prep.shape[0]]
+    # pixels reais da imagem: o recorte de fundo liso acrescenta borda, que não conta como resolução
+    img = estado.imagens.get(p.imagem_id)["rgb"]
+    fx, fy = (p.crop[2], p.crop[3]) if p.crop else (1, 1)
+    resp["px_fonte"] = [min(rgb_prep.shape[1], round(img.shape[1] * fx)), min(rgb_prep.shape[0], round(img.shape[0] * fy))]
     resp["tempo_ms"] = int((time.time() - t) * 1000)
     return resp
 

@@ -78,8 +78,11 @@ def calcular(imagem_id, crop, p: Parametros, px_mm, progresso=None) -> Resultado
         return fatiar(rgb_prep, p, px_mm, prof_bruta=prof, progresso=progresso)
 
 
-def px_mm_preview(largura):
-    return min(PX_MM_PREVIEW, 1000.0 / largura)
+def px_mm_preview(largura, min_detalhe=1.5):
+    """3 px/mm; sobe até 5 quando o detalhe mínimo é fino, senão o preview
+    (que não trabalha com menos de 3 px) mostraria mais perda do que a exportação."""
+    alvo = min(5.0, max(PX_MM_PREVIEW, 3.2 / min_detalhe))
+    return min(alvo, 1200.0 / largura)
 
 
 def _png_mascara(m):

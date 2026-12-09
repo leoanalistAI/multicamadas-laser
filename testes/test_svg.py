@@ -29,10 +29,10 @@ def imagens(tmp_path_factory):
     return {"paisagem": a, "figura": b}
 
 
-def exportar(c, caminho, params):
+def exportar(c, caminho, params, crop=None):
     iid = c.post("/api/imagem", files={"arquivo": ("t.png", open(caminho, "rb"), "image/png")}).json()["id"]
-    pv = c.post("/api/preview", json={"imagem_id": iid, "params": params}).json()
-    jid = c.post("/api/exportar", json={"imagem_id": iid, "params": params, "nome": "teste"}).json()["id"]
+    pv = c.post("/api/preview", json={"imagem_id": iid, "params": params, "crop": crop}).json()
+    jid = c.post("/api/exportar", json={"imagem_id": iid, "params": params, "nome": "teste", "crop": crop}).json()["id"]
     for _ in range(600):
         j = c.get(f"/api/exportar/{jid}").json()
         if j["estado"] != "rodando":
@@ -94,6 +94,28 @@ def test_svg_em_mm(cliente, imagens, nome, params):
     assert pv["indicadores"]["largura_mm"] == pytest.approx(ind["largura_mm"], abs=0.5)
     assert pv["indicadores"]["altura_mm"] == pytest.approx(ind["altura_mm"], abs=0.5)
     assert pv["indicadores"]["corte_m"] == pytest.approx(ind["corte_m"], rel=0.15)
+
+
+def test_recorte_muda_a_proporcao(cliente, imagens):
+    """Recortar metade da largura: o quadro continua com a largura pedida e a altura dobra."""
+    params = {"modo": "tom", "detectar_fundo": False, "largura": 200, "camadas": 4}
+    _, inteiro, _ = exportar(cliente, imagens["paisagem"], params)
+    pv, meio, z = exportar(cliente, imagens["paisagem"], params, crop=[0.25, 0.0, 0.5, 1.0])
+    assert pv["px_fonte"] == [700, 1000]
+    assert meio["indicadores"]["largura_mm"] == pytest.approx(200, abs=0.01)
+    assert meio["indicadores"]["altura_mm"] == pytest.approx(2 * inteiro["indicadores"]["altura_mm"], rel=0.01)
+    raiz = ET.fromstring(z.read("camada_01.svg"))
+    assert raiz.get("width") == "200.00mm"
+    r = cliente.post("/api/preview", json={"imagem_id": "x", "params": params, "crop": [0.5, 0.5, 0.9, 0.9]})
+    assert r.status_code == 400
+
+
+def test_presets(cliente):
+    cfg = cliente.get("/api/presets").json()
+    ids = [p["id"] for p in cfg["presets"]]
+    assert ids == ["paisagem", "retrato", "personagem", "pet", "ilustracao"]
+    chaves = {frozenset(p["valores"]) for p in cfg["presets"]}
+    assert len(chaves) == 1  # todo preset preenche os mesmos campos: trocar de um pro outro não deixa resto
 
 
 def test_erros_claros(cliente):

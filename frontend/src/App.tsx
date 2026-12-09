@@ -3,6 +3,7 @@ import { useEffect, useMemo } from 'react'
 import { AvisoExportacao, BarraTopo } from './componentes/BarraTopo'
 import { Montado } from './componentes/Montado'
 import { Painel } from './componentes/Painel'
+import { Recorte } from './componentes/Recorte'
 import { Upload } from './componentes/Upload'
 import { useApp } from './store'
 import { usePreview } from './usePreview'
@@ -87,6 +88,7 @@ export default function App() {
   const iniciar = useApp((s) => s.iniciar)
   const imagem = useApp((s) => s.imagem)
   const carregar = useApp((s) => s.carregarImagem)
+  const recortando = useApp((s) => s.recortando)
   useEffect(() => { iniciar() }, [iniciar])
   usePreview()
 
@@ -97,7 +99,9 @@ export default function App() {
       onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f && imagem) carregar(f) }}
     >
       <BarraTopo />
-      {imagem ? (
+      {imagem && recortando ? (
+        <div className="min-h-0 flex-1"><Recorte key={imagem.id} /></div>
+      ) : imagem ? (
         <>
           <div className="flex min-h-0 flex-1">
             <Painel />

@@ -15,6 +15,8 @@ interface Estado {
   saude: Saude | null
   imagem: Imagem | null
   enviando: boolean
+  crop: number[] | null
+  recortando: boolean
   params: Params
   preview: Preview | null
   calculando: boolean
@@ -24,6 +26,8 @@ interface Estado {
   iniciar: () => Promise<void>
   carregarImagem: (arquivo: File) => Promise<void>
   fecharImagem: () => void
+  abrirRecorte: () => void
+  aplicarRecorte: (crop: number[] | null) => void
   ajustar: (parcial: Partial<Params>) => void
   aplicarPreset: (id: string) => void
   exportar: () => Promise<void>
@@ -42,6 +46,8 @@ export const useApp = create<Estado>((set, get) => ({
   saude: null,
   imagem: null,
   enviando: false,
+  crop: null,
+  recortando: false,
   params: PADRAO,
   preview: null,
   calculando: false,
@@ -76,6 +82,8 @@ export const useApp = create<Estado>((set, get) => ({
       set({
         imagem: { ...info, nome: arquivo.name, url: URL.createObjectURL(arquivo), arquivo },
         preview: null,
+        crop: null,
+        recortando: true, // toda imagem nova passa pelo recorte antes de processar
       })
     } catch (e) {
       set({ erro: (e as Error).message })
@@ -87,7 +95,15 @@ export const useApp = create<Estado>((set, get) => ({
   fecharImagem: () => {
     const im = get().imagem
     if (im) URL.revokeObjectURL(im.url)
-    set({ imagem: null, preview: null, erro: null })
+    set({ imagem: null, preview: null, erro: null, crop: null, recortando: false })
+  },
+
+  abrirRecorte: () => set({ recortando: true }),
+
+  aplicarRecorte: (crop) => {
+    const antes = get().crop
+    const mudou = JSON.stringify(antes) !== JSON.stringify(crop)
+    set({ crop, recortando: false, ...(mudou ? { preview: null } : {}) })
   },
 
   ajustar: (parcial) => set((s) => ({ params: { ...s.params, ...parcial } })),
@@ -98,13 +114,13 @@ export const useApp = create<Estado>((set, get) => ({
   },
 
   exportar: async () => {
-    const { imagem, params, job } = get()
+    const { imagem, params, job, crop } = get()
     if (!imagem || job?.estado === 'rodando') return
     const novo = (j: Partial<Job>): Job =>
       ({ id: '', estado: 'rodando', progresso: 0, etapa: 'Iniciando', erro: null, resumo: null, ...j })
     set({ job: novo({}) })
     try {
-      const { id } = await api.exportar({ imagem_id: imagem.id, crop: null, params, nome: nomeBase(imagem.nome) })
+      const { id } = await api.exportar({ imagem_id: imagem.id, crop, params, nome: nomeBase(imagem.nome) })
       for (;;) {
         const j = await api.job(id)
         if (!get().job) return // usuário fechou

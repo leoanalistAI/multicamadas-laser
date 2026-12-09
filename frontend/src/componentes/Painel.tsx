@@ -1,9 +1,9 @@
-import { Dog, Mountain, PersonStanding, Sparkles, User, type LucideIcon } from 'lucide-react'
+import { Brush, Dog, Mountain, PersonStanding, Sparkles, User, type LucideIcon } from 'lucide-react'
 import type { Params } from '../api'
 import { presetAtivo, useApp } from '../store'
 import { Chave, Deslizante, Grupo, Secao, Segmentado } from './controles'
 
-const ICONES: Record<string, LucideIcon> = { paisagem: Mountain, retrato: User, personagem: PersonStanding, pet: Dog }
+const ICONES: Record<string, LucideIcon> = { paisagem: Mountain, retrato: User, personagem: PersonStanding, pet: Dog, ilustracao: Brush }
 
 export function Painel() {
   const config = useApp((s) => s.config)
@@ -19,7 +19,8 @@ export function Painel() {
     <aside className="flex w-[300px] shrink-0 flex-col overflow-y-auto border-r border-linha bg-painel">
       <Secao titulo="Tipo de imagem">
         <div className="grid grid-cols-2 gap-2">
-          {config?.presets.map((p) => {
+          {config?.presets.map((p, i) => {
+            const sozinho = i === config.presets.length - 1 && config.presets.length % 2 === 1
             const Icone = ICONES[p.id] ?? Sparkles
             const bloqueado = semIA && p.valores.modo === 'ia'
             const sel = ativo === p.id
@@ -31,7 +32,7 @@ export function Painel() {
                 aria-pressed={sel}
                 title={bloqueado ? `Precisa do modo IA. ${saude?.motivo ?? ''}` : p.descricao}
                 onClick={() => aplicarPreset(p.id)}
-                className={`flex flex-col items-start gap-2 rounded-lg border p-3 text-left transition-colors disabled:opacity-40 ${
+                className={`flex ${sozinho ? 'col-span-2 flex-row items-center gap-3' : 'flex-col items-start gap-2'} rounded-lg border p-3 text-left transition-colors disabled:opacity-40 ${
                   sel ? 'border-destaque bg-destaque/10' : 'border-linha bg-elevado hover:border-apagado'
                 }`}
               >
