@@ -1,11 +1,20 @@
 import { AlertTriangle, Loader2 } from 'lucide-react'
-import { useEffect, useMemo } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { AvisoExportacao, BarraTopo } from './componentes/BarraTopo'
 import { Montado } from './componentes/Montado'
+import { AbaCamadas } from './componentes/AbaCamadas'
 import { Painel } from './componentes/Painel'
+import { PainelCamadas } from './componentes/PainelCamadas'
 import { Recorte } from './componentes/Recorte'
 import { Upload } from './componentes/Upload'
-import { useApp } from './store'
+import { useApp, useCores, useVisiveis, type Aba } from './store'
+
+const Aba3D = lazy(() => import('./componentes/Aba3D'))
+const ABAS: { id: Aba; nome: string }[] = [
+  { id: 'montado', nome: 'Montado' },
+  { id: '3d', nome: '3D' },
+  { id: 'camadas', nome: 'Camadas' },
+]
 import { usePreview } from './usePreview'
 
 const n = (v: number, casas = 0) => v.toLocaleString('pt-BR', { maximumFractionDigits: casas })
@@ -52,11 +61,26 @@ function Area() {
   const calculando = useApp((s) => s.calculando)
   const saude = useApp((s) => s.saude)
   const modo = useApp((s) => s.params.modo)
-  const cores = useMemo(() => preview?.camadas.map((c) => c.cor_imagem) ?? [], [preview])
+  const aba = useApp((s) => s.aba)
+  const espessura = useApp((s) => s.params.espessura)
+  const definir = useApp((s) => s.definir)
+  const cores = useCores()
+  const visiveis = useVisiveis()
+  const carregando = <div className="flex h-full items-center justify-center text-suave"><Loader2 size={20} className="animate-spin text-destaque" /></div>
 
   return (
     <main className="quadriculado relative flex min-w-0 flex-1 flex-col">
-      <div className="flex flex-col gap-2 px-6 pt-4 empty:hidden">
+      <div className="flex shrink-0 items-center justify-center pt-3">
+        <div className="flex gap-0.5 rounded-lg border border-linha bg-painel p-0.5" role="tablist" aria-label="Visualização">
+          {ABAS.map((a) => (
+            <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => definir({ aba: a.id })}
+              className={`rounded-md px-4 py-1 transition-colors ${aba === a.id ? 'bg-realce text-texto shadow-sm' : 'text-suave hover:text-texto'}`}>
+              {a.nome}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-col gap-2 px-6 pt-3 empty:hidden">
         <AvisoResolucao />
         {erro && (
           <div role="alert" className="flex items-center gap-2 rounded-md border border-perigo/40 bg-perigo/10 px-3 py-1.5 text-[12px] text-perigo">
@@ -64,14 +88,22 @@ function Area() {
           </div>
         )}
       </div>
-      <div className={`min-h-0 flex-1 p-8 transition-opacity ${calculando && preview ? 'opacity-70' : ''}`}>
-        {preview ? (
+      <div className={`min-h-0 flex-1 ${aba === '3d' ? '' : 'p-6'} transition-opacity ${calculando && preview ? 'opacity-70' : ''}`}>
+        {preview && aba === 'montado' ? (
           <Montado
             camadas={preview.camadas}
             cores={cores}
+            visiveis={visiveis}
             larguraMm={preview.indicadores.largura_mm}
             proporcao={preview.px[0] / preview.px[1]}
           />
+        ) : preview && aba === '3d' ? (
+          <Suspense fallback={carregando}>
+            <Aba3D camadas={preview.camadas} cores={cores} visiveis={visiveis} espessura={espessura}
+              larguraMm={preview.indicadores.largura_mm} alturaMm={preview.indicadores.altura_mm} />
+          </Suspense>
+        ) : preview ? (
+          <AbaCamadas camadas={preview.camadas} cores={cores} w={preview.indicadores.largura_mm} h={preview.indicadores.altura_mm} />
         ) : !erro && (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-suave">
             <Loader2 size={22} className="animate-spin text-destaque" />
@@ -106,6 +138,7 @@ export default function App() {
           <div className="flex min-h-0 flex-1">
             <Painel />
             <Area />
+            <PainelCamadas />
           </div>
           <Rodape />
         </>

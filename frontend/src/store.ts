@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useMemo } from 'react'
 import { api, type Config, type Job, type Params, type Preview, type Saude } from './api'
 
 export interface Imagem {
@@ -9,6 +10,9 @@ export interface Imagem {
   url: string
   arquivo: File
 }
+
+export type Aba = 'montado' | '3d' | 'camadas'
+export type Paleta = 'imagem' | 'madeira'
 
 interface Estado {
   config: Config | null
@@ -22,7 +26,18 @@ interface Estado {
   calculando: boolean
   erro: string | null
   job: Job | null
+  aba: Aba
+  visiveis: Record<number, boolean>
+  coresManuais: Record<number, string>
+  paleta: Paleta
+  camadaAberta: number | null
+  explodir: number
 
+  definir: (parcial: Partial<Pick<Estado, 'aba' | 'paleta' | 'camadaAberta' | 'explodir'>>) => void
+  alternarVisivel: (i: number) => void
+  mostrarTodas: () => void
+  pintar: (i: number, cor: string) => void
+  limparCores: () => void
   iniciar: () => Promise<void>
   carregarImagem: (arquivo: File) => Promise<void>
   fecharImagem: () => void
@@ -53,6 +68,18 @@ export const useApp = create<Estado>((set, get) => ({
   calculando: false,
   erro: null,
   job: null,
+  aba: 'montado',
+  visiveis: {},
+  coresManuais: {},
+  paleta: 'imagem',
+  camadaAberta: null,
+  explodir: 0,
+
+  definir: (parcial) => set(parcial),
+  alternarVisivel: (i) => set((s) => ({ visiveis: { ...s.visiveis, [i]: !(s.visiveis[i] ?? true) } })),
+  mostrarTodas: () => set({ visiveis: {} }),
+  pintar: (i, cor) => set((s) => ({ coresManuais: { ...s.coresManuais, [i]: cor } })),
+  limparCores: () => set({ coresManuais: {} }),
 
   iniciar: async () => {
     try {
@@ -83,6 +110,9 @@ export const useApp = create<Estado>((set, get) => ({
         imagem: { ...info, nome: arquivo.name, url: URL.createObjectURL(arquivo), arquivo },
         preview: null,
         crop: null,
+        visiveis: {},
+        coresManuais: {},
+        camadaAberta: null,
         recortando: true, // toda imagem nova passa pelo recorte antes de processar
       })
     } catch (e) {
@@ -114,13 +144,14 @@ export const useApp = create<Estado>((set, get) => ({
   },
 
   exportar: async () => {
-    const { imagem, params, job, crop } = get()
+    const { imagem, params, job, crop, preview } = get()
     if (!imagem || job?.estado === 'rodando') return
     const novo = (j: Partial<Job>): Job =>
       ({ id: '', estado: 'rodando', progresso: 0, etapa: 'Iniciando', erro: null, resumo: null, ...j })
     set({ job: novo({}) })
     try {
-      const { id } = await api.exportar({ imagem_id: imagem.id, crop, params, nome: nomeBase(imagem.nome) })
+      const { id } = await api.exportar({ imagem_id: imagem.id, crop, params,
+        cores: preview ? coresDe(preview, get().paleta, get().coresManuais) : undefined, nome: nomeBase(imagem.nome) })
       for (;;) {
         const j = await api.job(id)
         if (!get().job) return // usuário fechou
@@ -156,4 +187,22 @@ export function presetAtivo(config: Config | null, params: Params): string | nul
     }),
   )
   return p?.id ?? null
+}
+
+/** Cor de cada camada: a escolhida à mão, senão a da paleta ativa. */
+export function coresDe(preview: Preview, paleta: Paleta, manuais: Record<number, string>): string[] {
+  return preview.camadas.map((c, i) => manuais[i] ?? (paleta === 'madeira' ? c.cor_madeira : c.cor_imagem))
+}
+
+export function useCores(): string[] {
+  const preview = useApp((s) => s.preview)
+  const paleta = useApp((s) => s.paleta)
+  const manuais = useApp((s) => s.coresManuais)
+  return useMemo(() => (preview ? coresDe(preview, paleta, manuais) : []), [preview, paleta, manuais])
+}
+
+export function useVisiveis(): boolean[] {
+  const n = useApp((s) => s.preview?.camadas.length ?? 0)
+  const v = useApp((s) => s.visiveis)
+  return useMemo(() => Array.from({ length: n }, (_, i) => v[i] ?? true), [n, v])
 }
