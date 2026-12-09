@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+node_modules/
+*_camadas/
+.pytest_cache/
+*.pyc
