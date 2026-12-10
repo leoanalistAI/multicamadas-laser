@@ -47,7 +47,7 @@ Um arquivo por camada (`camada_01.svg` = fundo, a última = frente), com dimens�
 
 Precisa só de **Python 3.10 ou mais novo** ([python.org](https://www.python.org/downloads/), marcando "Add python.exe to PATH"). O frontend já vem compilado, não precisa de Node.
 
-1. Baixe o projeto: `git clone https://github.com/leoanalistAI/quadros-laser-multicamada.git`, ou o ZIP pelo botão **Code → Download ZIP** no GitHub.
+1. Baixe o projeto: `git clone https://github.com/leoanalistAI/multicamadas-laser.git`, ou o ZIP pelo botão **Code → Download ZIP** no GitHub.
 2. Dê dois cliques em **`start.bat`**.
 
 Na primeira vez ele cria o ambiente em `.venv` e instala as dependências (o PyTorch é o download demorado). Depois abre o navegador em `http://127.0.0.1:8765`. Para encerrar, feche a janela preta.
