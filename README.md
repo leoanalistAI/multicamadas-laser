@@ -70,7 +70,7 @@ python -m backend.main               # --porta 8765  --sem-navegador
 
 **1. Imagem e recorte.** Arraste a imagem (JPG, PNG, WebP) e escolha a área que vira o quadro, com proporção livre ou fixa. O app avisa quando a resolução é baixa para o tamanho escolhido (menos de 4 px por mm).
 
-![Tela de recorte](docs/img/recorte.png)
+![Tela de recorte](docs/img/recorte.webp)
 
 **2. Preset.** Cada um preenche modo, mistura, camadas, detalhe mínimo, ilha mínima e detecção de fundo:
 
@@ -90,9 +90,9 @@ Os valores ficam em `core/params.py`. Em **Avançado** dá para ajustar tudo: es
 - **3D**: camadas com a espessura real, giráveis com o mouse, e um slider para "explodir" a pilha.
 - **Camadas**: grade com todas; clicar abre uma delas grande, com corte em vermelho e marcação em azul.
 
-![Visualização 3D explodida](docs/img/3d.png)
+![Visualização 3D explodida](docs/img/3d.webp)
 
-![Camada ampliada com corte e marcação](docs/img/camada.png)
+![Camada ampliada com corte e marcação](docs/img/camada.webp)
 
 **4. Lista de camadas e indicadores** (painel direito): mostrar/ocultar, cor de cada camada (para planejar pintura ou MDF colorido), número de avulsas e alerta de detalhe perdido. Os indicadores mostram tamanho final, profundidade total, peças, detalhes removidos e comprimento de corte em metros.
 
