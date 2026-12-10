@@ -4,7 +4,14 @@ App local que transforma uma imagem em **quadro multicamadas para corte a laser*
 
 Roda inteiro na sua máquina. Sem login, sem nuvem, sem banco de dados.
 
-![Preview do quadro montado, com painel de presets e lista de camadas](docs/img/montado.png)
+<p align="center">
+  <img src="docs/img/kai_preview.webp" alt="Preview do quadro montado: a mascote Kai em 10 camadas de madeira" height="520">
+  &nbsp;&nbsp;
+  <img src="docs/img/kai_camadas.webp" alt="As 10 camadas do mesmo quadro, lado a lado" height="520">
+</p>
+<p align="center"><em>Kai, a mascote do autor, em 10 camadas de 3 mm (600 × 1066 mm). À esquerda o preview montado, à direita cada camada.</em></p>
+
+![O app: preview do quadro montado, com painel de presets e lista de camadas](docs/img/montado.png)
 
 ## Como funciona
 
