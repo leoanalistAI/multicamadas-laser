@@ -10,6 +10,10 @@ o navegador em `http://127.0.0.1:8765`. Só precisa de Python 3.10+ (o frontend 
 
 Sem o `.bat`: `pip install -r requirements.txt -r requirements-ia.txt` e `python -m backend.main`.
 
+No app: recorte, presets (Paisagem, Retrato, Personagem, Pet, Ilustração), preview montado, 3D e por camada,
+cores por camada, exportação em ZIP (SVGs, preview e guia de montagem em PDF), salvar/abrir projeto (.json)
+e desfazer (Ctrl+Z).
+
 ## Linha de comando
 
 ```

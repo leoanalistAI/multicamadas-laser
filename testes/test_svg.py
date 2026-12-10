@@ -61,7 +61,9 @@ def test_svg_em_mm(cliente, imagens, nome, params):
     pv, resumo, z = exportar(cliente, imagens[nome], params)
     svgs = sorted(n for n in z.namelist() if n.endswith(".svg"))
     assert len(svgs) == params["camadas"]
-    assert {"preview.png", "camadas_grid.png"} <= set(z.namelist())
+    assert {"preview.png", "camadas_grid.png", "guia_montagem.pdf"} <= set(z.namelist())
+    pdf = z.read("guia_montagem.pdf")
+    assert pdf[:5] == b"%PDF-" and pdf.count(b"/Type /Page\n") == 1 + params["camadas"]  # resumo + 1 por camada
     ind = resumo["indicadores"]
     corte_total, tem_marcacao = 0.0, False
     for i, n in enumerate(svgs):

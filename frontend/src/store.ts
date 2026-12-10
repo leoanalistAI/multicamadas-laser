@@ -14,6 +14,21 @@ export interface Imagem {
 export type Aba = 'montado' | '3d' | 'camadas'
 export type Paleta = 'imagem' | 'madeira'
 
+/** O que o desfazer guarda: tudo que o usuário ajusta. */
+interface Foto {
+  params: Params
+  crop: number[] | null
+  paleta: Paleta
+  coresManuais: Record<number, string>
+  visiveis: Record<number, boolean>
+}
+
+interface Projeto extends Foto {
+  app: 'multicamadas'
+  versao: 1
+  imagem: { nome: string; dados: string }
+}
+
 interface Estado {
   config: Config | null
   saude: Saude | null
@@ -32,7 +47,13 @@ interface Estado {
   paleta: Paleta
   camadaAberta: number | null
   explodir: number
+  passado: Foto[]
+  futuro: Foto[]
 
+  desfazer: () => void
+  refazer: () => void
+  salvarProjeto: () => Promise<void>
+  abrirArquivo: (arquivo: File) => Promise<void>
   definir: (parcial: Partial<Pick<Estado, 'aba' | 'paleta' | 'camadaAberta' | 'explodir'>>) => void
   alternarVisivel: (i: number) => void
   mostrarTodas: () => void
@@ -56,6 +77,41 @@ const PADRAO: Params = {
 
 export const nomeBase = (nome: string) => nome.replace(/\.[^.]+$/, '')
 
+const foto = (s: Estado): Foto => ({
+  params: s.params, crop: s.crop, paleta: s.paleta, coresManuais: s.coresManuais, visiveis: s.visiveis,
+})
+
+// Mudanças seguidas no mesmo controle (arrastar um slider, girar o seletor de cor) viram um passo só.
+let ultimaChave = ''
+let ultimoTempo = 0
+function registrar(get: () => Estado, set: (p: Partial<Estado>) => void, chave: string) {
+  const agora = Date.now()
+  const junta = chave === ultimaChave && agora - ultimoTempo < 800
+  ultimaChave = chave
+  ultimoTempo = agora
+  if (junta) return
+  set({ passado: [...get().passado.slice(-99), foto(get())], futuro: [] })
+}
+const zerarHistorico = () => { ultimaChave = '' }
+
+const lerDataUrl = (f: Blob) =>
+  new Promise<string>((ok, falha) => {
+    const r = new FileReader()
+    r.onload = () => ok(r.result as string)
+    r.onerror = () => falha(r.error)
+    r.readAsDataURL(f)
+  })
+
+function baixar(blob: Blob, nome: string) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = nome
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+}
+
 export const useApp = create<Estado>((set, get) => ({
   config: null,
   saude: null,
@@ -74,12 +130,79 @@ export const useApp = create<Estado>((set, get) => ({
   paleta: 'imagem',
   camadaAberta: null,
   explodir: 0,
+  passado: [],
+  futuro: [],
 
-  definir: (parcial) => set(parcial),
-  alternarVisivel: (i) => set((s) => ({ visiveis: { ...s.visiveis, [i]: !(s.visiveis[i] ?? true) } })),
-  mostrarTodas: () => set({ visiveis: {} }),
-  pintar: (i, cor) => set((s) => ({ coresManuais: { ...s.coresManuais, [i]: cor } })),
-  limparCores: () => set({ coresManuais: {} }),
+  desfazer: () => {
+    const { passado, futuro } = get()
+    if (!passado.length) return
+    zerarHistorico()
+    const alvo = passado[passado.length - 1]
+    const mudouCrop = JSON.stringify(alvo.crop) !== JSON.stringify(get().crop)
+    set({ ...alvo, passado: passado.slice(0, -1), futuro: [...futuro, foto(get())], ...(mudouCrop ? { preview: null } : {}) })
+  },
+  refazer: () => {
+    const { passado, futuro } = get()
+    if (!futuro.length) return
+    zerarHistorico()
+    const alvo = futuro[futuro.length - 1]
+    const mudouCrop = JSON.stringify(alvo.crop) !== JSON.stringify(get().crop)
+    set({ ...alvo, futuro: futuro.slice(0, -1), passado: [...passado, foto(get())], ...(mudouCrop ? { preview: null } : {}) })
+  },
+
+  salvarProjeto: async () => {
+    const s = get()
+    if (!s.imagem) return
+    const projeto: Projeto = {
+      app: 'multicamadas', versao: 1, ...foto(s),
+      imagem: { nome: s.imagem.nome, dados: await lerDataUrl(s.imagem.arquivo) },
+    }
+    baixar(new Blob([JSON.stringify(projeto)], { type: 'application/json' }), `${nomeBase(s.imagem.nome)}.multicamadas.json`)
+  },
+
+  /** Imagem nova ou arquivo de projeto (.json): decide pelo conteúdo. */
+  abrirArquivo: async (arquivo) => {
+    if (!/\.json$/i.test(arquivo.name) && arquivo.type !== 'application/json') return get().carregarImagem(arquivo)
+    set({ enviando: true, erro: null })
+    try {
+      const p = JSON.parse(await arquivo.text()) as Partial<Projeto>
+      if (p.app !== 'multicamadas' || !p.imagem?.dados || !p.params) throw new Error('Esse arquivo não é um projeto do Multicamadas.')
+      const blob = await (await fetch(p.imagem.dados)).blob()
+      const img = new File([blob], p.imagem.nome || 'imagem', { type: blob.type })
+      const info = await api.enviarImagem(img)
+      const antiga = get().imagem
+      if (antiga) URL.revokeObjectURL(antiga.url)
+      zerarHistorico()
+      set({
+        imagem: { ...info, nome: img.name, url: URL.createObjectURL(img), arquivo: img },
+        params: { ...(get().config?.padrao ?? PADRAO), ...p.params },
+        crop: p.crop ?? null,
+        paleta: p.paleta === 'madeira' ? 'madeira' : 'imagem',
+        coresManuais: p.coresManuais ?? {},
+        visiveis: p.visiveis ?? {},
+        preview: null, recortando: false, camadaAberta: null, passado: [], futuro: [],
+      })
+    } catch (e) {
+      set({ erro: e instanceof SyntaxError ? 'Não consegui ler esse arquivo de projeto.' : (e as Error).message })
+    } finally {
+      set({ enviando: false })
+    }
+  },
+
+  definir: (parcial) => {
+    if (parcial.paleta && parcial.paleta !== get().paleta) registrar(get, set, 'paleta')
+    set(parcial)
+  },
+  alternarVisivel: (i) => {
+    registrar(get, set, `visivel${i}:${Date.now()}`)
+    set((s) => ({ visiveis: { ...s.visiveis, [i]: !(s.visiveis[i] ?? true) } }))
+  },
+  mostrarTodas: () => { registrar(get, set, 'mostrarTodas'); set({ visiveis: {} }) },
+  pintar: (i, cor) => {
+    registrar(get, set, `cor${i}`)
+    set((s) => ({ coresManuais: { ...s.coresManuais, [i]: cor } }))
+  },
+  limparCores: () => { registrar(get, set, 'limparCores'); set({ coresManuais: {} }) },
 
   iniciar: async () => {
     try {
@@ -113,6 +236,8 @@ export const useApp = create<Estado>((set, get) => ({
         visiveis: {},
         coresManuais: {},
         camadaAberta: null,
+        passado: [],
+        futuro: [],
         recortando: true, // toda imagem nova passa pelo recorte antes de processar
       })
     } catch (e) {
@@ -133,14 +258,20 @@ export const useApp = create<Estado>((set, get) => ({
   aplicarRecorte: (crop) => {
     const antes = get().crop
     const mudou = JSON.stringify(antes) !== JSON.stringify(crop)
+    if (mudou && get().preview) registrar(get, set, `crop:${Date.now()}`)
     set({ crop, recortando: false, ...(mudou ? { preview: null } : {}) })
   },
 
-  ajustar: (parcial) => set((s) => ({ params: { ...s.params, ...parcial } })),
+  ajustar: (parcial) => {
+    registrar(get, set, 'p:' + Object.keys(parcial).join(','))
+    set((s) => ({ params: { ...s.params, ...parcial } }))
+  },
 
   aplicarPreset: (id) => {
     const p = get().config?.presets.find((x) => x.id === id)
-    if (p) set((s) => ({ params: { ...s.params, ...p.valores } }))
+    if (!p) return
+    registrar(get, set, `preset:${id}:${Date.now()}`)
+    set((s) => ({ params: { ...s.params, ...p.valores } }))
   },
 
   exportar: async () => {

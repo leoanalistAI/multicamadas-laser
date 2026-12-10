@@ -119,9 +119,24 @@ function Area() {
 export default function App() {
   const iniciar = useApp((s) => s.iniciar)
   const imagem = useApp((s) => s.imagem)
-  const carregar = useApp((s) => s.carregarImagem)
+  const carregar = useApp((s) => s.abrirArquivo)
   const recortando = useApp((s) => s.recortando)
   useEffect(() => { iniciar() }, [iniciar])
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return
+      const s = useApp.getState()
+      const k = e.key.toLowerCase()
+      const alvo = e.target as HTMLElement
+      const digitando = alvo instanceof HTMLInputElement && alvo.type !== 'range' && alvo.type !== 'color'
+      if (k === 's' && s.imagem) { e.preventDefault(); s.salvarProjeto() }
+      else if (digitando || s.recortando) return
+      else if (k === 'z' && !e.shiftKey) { e.preventDefault(); s.desfazer() }
+      else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); s.refazer() }
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [])
   usePreview()
 
   return (

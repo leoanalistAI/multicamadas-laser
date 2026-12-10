@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { useApp } from '../store'
 
 export function Upload() {
-  const carregar = useApp((s) => s.carregarImagem)
+  const carregar = useApp((s) => s.abrirArquivo)
   const enviando = useApp((s) => s.enviando)
   const erro = useApp((s) => s.erro)
   const [sobre, setSobre] = useState(false)
@@ -34,10 +34,10 @@ export function Upload() {
             <span className="block text-base font-medium text-texto">
               {enviando ? 'Enviando imagem…' : 'Arraste uma imagem para cá'}
             </span>
-            <span className="mt-1 block text-suave">ou clique para escolher · JPG, PNG ou WebP</span>
+            <span className="mt-1 block text-suave">ou clique para escolher · JPG, PNG, WebP ou um projeto salvo (.json)</span>
           </span>
         </button>
-        <input ref={entrada} type="file" accept="image/*" hidden onChange={(e) => { receber(e.target.files); e.target.value = '' }} />
+        <input ref={entrada} type="file" accept="image/*,.json,application/json" hidden onChange={(e) => { receber(e.target.files); e.target.value = '' }} />
         {erro && <p role="alert" className="mt-4 rounded-md border border-perigo/40 bg-perigo/10 px-3 py-2 text-perigo">{erro}</p>}
         <ul className="mt-6 grid grid-cols-3 gap-3 text-[12px] text-suave">
           <li className="rounded-lg border border-linha bg-painel p-3"><b className="block text-texto font-medium mb-0.5">Paisagem</b>Tons claros vão pro fundo, escuros pra frente.</li>

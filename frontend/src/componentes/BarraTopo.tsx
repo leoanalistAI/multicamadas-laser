@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Crop, Download, ImageUp, Layers, Loader2, X } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Crop, Download, FolderOpen, ImageUp, Layers, Loader2, Redo2, Save, Undo2, X } from 'lucide-react'
 import { useRef } from 'react'
 import { useApp } from '../store'
 
@@ -18,12 +18,20 @@ function SeloIA() {
   )
 }
 
+const BOTAO = 'flex items-center gap-1.5 rounded-md border border-linha px-2.5 py-1.5 text-suave hover:bg-elevado hover:text-texto'
+const ICONE = 'rounded-md p-1.5 text-suave hover:bg-elevado hover:text-texto disabled:opacity-30 disabled:hover:bg-transparent'
+
 export function BarraTopo() {
   const imagem = useApp((s) => s.imagem)
   const preview = useApp((s) => s.preview)
   const job = useApp((s) => s.job)
   const exportar = useApp((s) => s.exportar)
-  const carregar = useApp((s) => s.carregarImagem)
+  const abrirArquivo = useApp((s) => s.abrirArquivo)
+  const salvar = useApp((s) => s.salvarProjeto)
+  const desfazer = useApp((s) => s.desfazer)
+  const refazer = useApp((s) => s.refazer)
+  const podeDesfazer = useApp((s) => s.passado.length > 0)
+  const podeRefazer = useApp((s) => s.futuro.length > 0)
   const abrirRecorte = useApp((s) => s.abrirRecorte)
   const temCrop = useApp((s) => s.crop !== null)
   const entrada = useRef<HTMLInputElement>(null)
@@ -43,19 +51,28 @@ export function BarraTopo() {
       )}
       <span className="flex-1" />
       <SeloIA />
+      <input ref={entrada} type="file" accept="image/*,.json,application/json" hidden
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) abrirArquivo(f); e.target.value = '' }} />
+      {!imagem && (
+        <button type="button" onClick={() => entrada.current?.click()} className={BOTAO}><FolderOpen size={14} /> Abrir projeto</button>
+      )}
       {imagem && (
         <>
-          <button type="button" onClick={abrirRecorte}
-            className="flex items-center gap-1.5 rounded-md border border-linha px-2.5 py-1.5 text-suave hover:bg-elevado hover:text-texto">
+          <span className="flex items-center gap-0.5">
+            <button type="button" onClick={desfazer} disabled={!podeDesfazer} className={ICONE} title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><Undo2 size={15} /></button>
+            <button type="button" onClick={refazer} disabled={!podeRefazer} className={ICONE} title="Refazer (Ctrl+Shift+Z)" aria-label="Refazer"><Redo2 size={15} /></button>
+          </span>
+          <span className="h-4 w-px bg-linha" />
+          <button type="button" onClick={abrirRecorte} className={BOTAO}>
             <Crop size={14} /> Recortar
             {temCrop && <span className="h-1.5 w-1.5 rounded-full bg-destaque" title="Recorte aplicado" />}
           </button>
-          <button type="button" onClick={() => entrada.current?.click()}
-            className="flex items-center gap-1.5 rounded-md border border-linha px-2.5 py-1.5 text-suave hover:bg-elevado hover:text-texto">
-            <ImageUp size={14} /> Trocar imagem
+          <button type="button" onClick={() => entrada.current?.click()} className={BOTAO} title="Abrir outra imagem ou um projeto salvo (.json)">
+            <ImageUp size={14} /> Abrir
           </button>
-          <input ref={entrada} type="file" accept="image/*" hidden
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) carregar(f); e.target.value = '' }} />
+          <button type="button" onClick={salvar} className={BOTAO} title="Salvar projeto: imagem + ajustes num arquivo .json (Ctrl+S)">
+            <Save size={14} /> Salvar
+          </button>
           <button type="button" onClick={exportar} disabled={!preview || rodando}
             className="flex items-center gap-1.5 rounded-md bg-destaque px-3 py-1.5 font-medium text-black hover:bg-destaque-forte disabled:opacity-50">
             {rodando ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
